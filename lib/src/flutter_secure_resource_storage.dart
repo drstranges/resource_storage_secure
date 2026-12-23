@@ -7,7 +7,8 @@ import 'dart:async';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:resource_storage/resource_storage.dart';
 
-/// The name of SharedPreference file with encrypted data on android
+/// The storage namespace used on Android by default: the name of
+/// the SharedPreferences file with encrypted data.
 const kResourceStorageEncryptedSharedPrefsName = 'resource_storage';
 
 /// Factory to provide instance of [FlutterSecureResourceStorage].
@@ -61,8 +62,12 @@ class FlutterSecureResourceStorage<K, V> implements ResourceStorage<K, V> {
   /// Note: On Android if custom [storage] was not provided all data are stored
   /// encrypted in a single SharedPreferences file
   /// with name [kResourceStorageEncryptedSharedPrefsName].
-  /// Data stored by previous versions using EncryptedSharedPreferences
-  /// is migrated automatically on first access.
+  ///
+  /// WARNING: data stored by versions before 1.1.0 (EncryptedSharedPreferences)
+  /// can not be read by this version and is deleted on first access.
+  /// It is migrated only by version 1.1.x, so to keep the data release
+  /// an application with version 1.1.x first.
+  ///
   /// As by default Android backups data on Google Drive, it can cause
   /// exception java.security.InvalidKeyException:Failed to unwrap key.
   /// You need to:
@@ -84,12 +89,11 @@ class FlutterSecureResourceStorage<K, V> implements ResourceStorage<K, V> {
         accessibility: KeychainAccessibility.unlocked_this_device,
       ),
       aOptions: AndroidOptions(
-        // Deprecated in flutter_secure_storage v10, but it is required
-        // to keep access to the data stored by previous versions:
-        // on first access the plugin migrates it from
-        // EncryptedSharedPreferences to the new encrypted storage.
-        // ignore: deprecated_member_use
-        sharedPreferencesName: kResourceStorageEncryptedSharedPrefsName,
+        // Replaces `sharedPreferencesName` removed in flutter_secure_storage
+        // v11. The same name is required to keep access to the data stored
+        // by version 1.1.x: the data file is the same and the plugin moves
+        // the encryption key to the namespace on first access.
+        storageNamespace: kResourceStorageEncryptedSharedPrefsName,
         resetOnError: true,
       ),
     ),
