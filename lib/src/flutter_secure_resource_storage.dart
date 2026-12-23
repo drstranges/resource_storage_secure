@@ -7,7 +7,7 @@ import 'dart:async';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:resource_storage/resource_storage.dart';
 
-/// The name of encrypted SharedPreference file on android
+/// The name of SharedPreference file with encrypted data on android
 const kResourceStorageEncryptedSharedPrefsName = 'resource_storage';
 
 /// Factory to provide instance of [FlutterSecureResourceStorage].
@@ -45,6 +45,8 @@ class FlutterSecureResourceStorage<K, V> implements ResourceStorage<K, V> {
   /// [storageName] is used as namespace (prefix) for key in the storage and
   /// used in [clear] method to clear the storage - delete all keys within
   /// given namespace. Keep it unique and short.
+  /// Do not use `:` in the name: it is the divider between the namespace
+  /// and the key, so storages `a` and `a:b` would intersect.
   ///
   /// For large json data consider providing a custom [executor] that runs task
   /// in separate isolate.
@@ -57,8 +59,10 @@ class FlutterSecureResourceStorage<K, V> implements ResourceStorage<K, V> {
   /// or want to use it externally.
   ///
   /// Note: On Android if custom [storage] was not provided all data are stored
-  /// using EncryptedSharedPreferences in a single file
+  /// encrypted in a single SharedPreferences file
   /// with name [kResourceStorageEncryptedSharedPrefsName].
+  /// Data stored by previous versions using EncryptedSharedPreferences
+  /// is migrated automatically on first access.
   /// As by default Android backups data on Google Drive, it can cause
   /// exception java.security.InvalidKeyException:Failed to unwrap key.
   /// You need to:
@@ -76,23 +80,28 @@ class FlutterSecureResourceStorage<K, V> implements ResourceStorage<K, V> {
     StorageExecutor executor = syncStorageExecutor,
     TimestampProvider timestampProvider = const TimestampProvider(),
     FlutterSecureStorage storage = const FlutterSecureStorage(
-      iOptions:
-          IOSOptions(accessibility: KeychainAccessibility.unlocked_this_device),
+      iOptions: IOSOptions(
+        accessibility: KeychainAccessibility.unlocked_this_device,
+      ),
       aOptions: AndroidOptions(
-        encryptedSharedPreferences: true,
+        // Deprecated in flutter_secure_storage v10, but it is required
+        // to keep access to the data stored by previous versions:
+        // on first access the plugin migrates it from
+        // EncryptedSharedPreferences to the new encrypted storage.
+        // ignore: deprecated_member_use
         sharedPreferencesName: kResourceStorageEncryptedSharedPrefsName,
         resetOnError: true,
       ),
     ),
     ResourceLogger? logger,
-  })  : _logger = logger,
-        _timestampProvider = timestampProvider,
-        _storage = storage,
-        _storageAdapter = JsonStorageAdapter<V>(
-          decode: decode,
-          executor: executor,
-          logger: logger,
-        );
+  }) : _logger = logger,
+       _timestampProvider = timestampProvider,
+       _storage = storage,
+       _storageAdapter = JsonStorageAdapter<V>(
+         decode: decode,
+         executor: executor,
+         logger: logger,
+       );
 
   final String storageName;
   final JsonStorageAdapter<V> _storageAdapter;
@@ -109,10 +118,13 @@ class FlutterSecureResourceStorage<K, V> implements ResourceStorage<K, V> {
   Future<void> clear() async {
     final entries = await _storage.readAll();
     final namespace = '$storageName:';
-    for (final entry in entries.entries) {
-      if (entry.key.startsWith(namespace)) {
-        await _storage.delete(key: entry.key);
-      }
+    // Copy keys before deleting to not depend on whether
+    // the plugin returns a copy or its own map.
+    final keys = entries.keys
+        .where((key) => key.startsWith(namespace))
+        .toList();
+    for (final key in keys) {
+      await _storage.delete(key: key);
     }
   }
 
@@ -127,10 +139,11 @@ class FlutterSecureResourceStorage<K, V> implements ResourceStorage<K, V> {
         return CacheEntry(data, storeTime: storeTime);
       } catch (e, trace) {
         _logger?.trace(
-            LoggerLevel.error,
-            'Error on load resource from [$storageName] by key [$storageKey]',
-            e,
-            trace);
+          LoggerLevel.error,
+          'Error on load resource from [$storageName] by key [$storageKey]',
+          e,
+          trace,
+        );
       }
     }
     return null;
@@ -154,8 +167,7 @@ class FlutterSecureResourceStorage<K, V> implements ResourceStorage<K, V> {
   String _createStorageEntry({
     required int storeTime,
     required String dataJson,
-  }) =>
-      '$storeTime:$dataJson';
+  }) => '$storeTime:$dataJson';
 
   (int storeTime, String dataJson) _parseStorageEntry(String entry) {
     final dividerIndex = entry.indexOf(':');

@@ -12,8 +12,9 @@ based on [flutter_secure_storage](https://pub.dev/packages/flutter_secure_storag
 ## Note: usage on Android
 
 Note: On Android if custom `storage` configuration is not provided for [FlutterSecureResourceStorage]
-then all the data are stored using EncryptedSharedPreferences in a single file 
+then all the data are stored encrypted in a single SharedPreferences file
 with name `resource_storage` (See `kResourceStorageEncryptedSharedPrefsName` constant).
+Data stored by versions before 1.1.0 using EncryptedSharedPreferences is migrated automatically on first access.
 As by default Android backups data on Google Drive, it can cause exception 
 `java.security.InvalidKeyException:Failed to unwrap key`.
 You need to:

@@ -6,6 +6,6 @@
 
 /// Secure persistent resource storage implementation based on
 /// flutter_secure_storage plugin. Stores a value as JSON string.
-library resource_storage_secure;
+library;
 
 export 'src/flutter_secure_resource_storage.dart';
