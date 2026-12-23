@@ -10,7 +10,7 @@ Add `resource_storage_secure` as a dependency in your pubspec.yaml file.
 
 ```yaml
 dependencies:
-  cached_resource: ^1.3.0
+  cached_resource: ^1.3.1
   resource_storage_secure: ^2.0.0
 ```
 
