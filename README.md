@@ -4,6 +4,31 @@
 Simple implementation of secure persistent resource storage for [cached_resource](https://pub.dev/packages/cached_resource) package,
 based on [flutter_secure_storage](https://pub.dev/packages/flutter_secure_storage).
 
+## Usage
+
+Add `resource_storage_secure` as a dependency in your pubspec.yaml file.
+
+```yaml
+dependencies:
+  cached_resource: ^1.3.0
+  resource_storage_secure: ^1.1.0
+```
+
+Requires Dart 3.8 and Flutter 3.32 or newer. Since version 1.1.0 the package uses
+`flutter_secure_storage` v10, so the minimum Android SDK is 23.
+
+Then provide the storage factory before the first usage of `CachedResource.secure`:
+
+```dart
+void main() {
+  ResourceConfig.setup(
+    secureStorageFactory: const FlutterSecureResourceStorageProvider(),
+  );
+
+  runApp(const MyApp());
+}
+```
+
 ## Components
 
 1. `FlutterSecureResourceStorage`: secure persistent resource storage based on `flutter_secure_storage`.
@@ -21,3 +46,25 @@ You need to:
 
  * disable autobackup: https://developer.android.com/guide/topics/data/autobackup#EnablingAutoBackup
  * or exclude sharedprefs: https://developer.android.com/guide/topics/data/autobackup#IncludingFiles
+
+## Notes
+
+* All storages share the same secure storage of the plugin. The name of a storage is used
+  as a prefix of keys (`storageName:key`), so do not use `:` in the name of a storage:
+  storages `a` and `a:b` would intersect.
+* `clear` deletes only values of its own storage. It reads all entries of the secure storage
+  to find them, so it can be slow if there are a lot of entries.
+* If a stored value can not be decoded, the storage returns nothing for the key,
+  so the resource will be fetched again.
+
+## Tests
+
+Run unit tests of the package:
+
+```shell
+flutter test
+```
+
+To check the package together with [cached_resource](https://pub.dev/packages/cached_resource)
+on an emulator or a device, see the
+[pre-release check](https://github.com/drstranges/cached_resource#pre-release-check).
